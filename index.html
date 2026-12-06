@@ -64,16 +64,63 @@
       color: #ffc460;
       border-color: rgba(255, 196, 96, 0.55);
     }
+    #gate {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: radial-gradient(circle at center, rgba(12, 18, 34, 0.55), rgba(6, 8, 14, 0.88));
+      backdrop-filter: blur(3px);
+      -webkit-backdrop-filter: blur(3px);
+      cursor: pointer;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+    #gate.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .gate-btn {
+      background: rgba(255, 196, 96, 0.14);
+      border: 1px solid rgba(255, 196, 96, 0.65);
+      color: #ffd584;
+      font-family: inherit;
+      font-size: 16px;
+      letter-spacing: 0.06em;
+      padding: 13px 26px;
+      border-radius: 999px;
+      box-shadow: 0 0 26px rgba(255, 196, 96, 0.22);
+      animation: pulseGlow 2s ease-in-out infinite;
+    }
+    .gate-sub {
+      color: #9aa6c0;
+      font-size: 12px;
+      letter-spacing: 0.04em;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 20px rgba(255, 196, 96, 0.2); }
+      50% { transform: scale(1.04); box-shadow: 0 0 32px rgba(255, 196, 96, 0.42); }
+    }
   </style>
 </head>
 <body>
   <div id="wrap">
     <canvas id="c"></canvas>
   </div>
+  <div id="gate" role="button" tabindex="0" aria-label="Chạm để mở quà">
+    <div class="gate-btn">🎁 Chạm để mở quà</div>
+    <div class="gate-sub">dành cho Cục dàng • bật loa để nghe nhạc nhé</div>
+  </div>
   <div id="controls">
+    <button class="btn" id="btnAudio" type="button" aria-label="Bật/Tắt nhạc">🔊</button>
     <button class="btn" id="btnPause" type="button">Pause</button>
     <button class="btn" id="btnReplay" type="button">Replay</button>
   </div>
+  <audio id="bgm" src="music.mp3" loop preload="auto" playsinline></audio>
 
   <script>
   (() => {
@@ -669,25 +716,73 @@
     }
 
     // State & touch/drag rotation
+    let started = false;
     let t = 0;
+    let bgT = 0;
     let paused = false;
+    let muted = false;
     let dragAngle = 0;
     let dragging = false;
     let lastX = 0;
     let lastTs = performance.now();
 
+    const gate = document.getElementById("gate");
+    const bgm = document.getElementById("bgm");
+    const btnAudio = document.getElementById("btnAudio");
     const btnPause = document.getElementById("btnPause");
     const btnReplay = document.getElementById("btnReplay");
 
+    function startExperience() {
+      if (started) return;
+      started = true;
+      t = 0;
+      paused = false;
+      gate.classList.add("hidden");
+      bgm.currentTime = 0;
+      bgm.muted = muted;
+      bgm.play().catch(() => {});
+    }
+
+    gate.addEventListener("click", startExperience);
+    gate.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.code === "Space") {
+        e.preventDefault();
+        startExperience();
+      }
+    });
+
+    btnAudio.addEventListener("click", () => {
+      muted = !muted;
+      bgm.muted = muted;
+      btnAudio.textContent = muted ? "🔇" : "🔊";
+      if (!muted && started && !paused && bgm.paused) {
+        bgm.play().catch(() => {});
+      }
+    });
+
     btnPause.addEventListener("click", () => {
+      if (!started) {
+        startExperience();
+        return;
+      }
       paused = !paused;
       btnPause.textContent = paused ? "Resume" : "Pause";
+      if (paused) {
+        bgm.pause();
+      } else if (!muted) {
+        bgm.play().catch(() => {});
+      }
     });
+
     btnReplay.addEventListener("click", () => {
+      started = true;
+      gate.classList.add("hidden");
       t = 0;
       dragAngle = 0;
       paused = false;
       btnPause.textContent = "Pause";
+      bgm.currentTime = 0;
+      if (!muted) bgm.play().catch(() => {});
     });
 
     canvas.addEventListener("pointerdown", (e) => {
@@ -719,17 +814,19 @@
     function frame(now) {
       const dt = Math.min((now - lastTs) / 1000, 0.1);
       lastTs = now;
-      if (!paused) t += dt;
+      bgT += dt;
+      if (started && !paused) t += dt;
 
       const total = COLS * ROWS;
       gridCh.fill("");
       zBuf.fill(1e9);
 
       const aspect = CH / CW;
+      const snowT = started ? t : bgT;
 
       // 1. Sky stars
       for (let i = 0; i < bg.starX.length; i++) {
-        const tw = 0.22 + 0.25 * (0.5 + 0.5 * Math.sin(t * 2.2 + bg.starPh[i]));
+        const tw = 0.22 + 0.25 * (0.5 + 0.5 * Math.sin(snowT * 2.2 + bg.starPh[i]));
         putCell(bg.starY[i], bg.starX[i], bg.starCh[i], Math.round(tw * 150), Math.round(tw * 165), Math.round(tw * 210));
       }
 
@@ -743,8 +840,8 @@
       for (let i = 0; i < bg.snowX.length; i++) {
         const l = bg.snowL[i];
         if (l >= 0.65) continue;
-        const sy = Math.floor(((bg.snowY[i] + t * bg.snowVy[i]) % ROWS + ROWS) % ROWS);
-        const sx = Math.floor(((bg.snowX[i] + t * bg.snowVx[i] + 1.4 * Math.sin(t * 0.9 + bg.snowPh[i])) % COLS + COLS) % COLS);
+        const sy = Math.floor(((bg.snowY[i] + snowT * bg.snowVy[i]) % ROWS + ROWS) % ROWS);
+        const sx = Math.floor(((bg.snowX[i] + snowT * bg.snowVx[i] + 1.4 * Math.sin(snowT * 0.9 + bg.snowPh[i])) % COLS + COLS) % COLS);
         const b = 0.35 + 0.45 * l;
         putCell(sy, sx, l > 0.45 ? "*" : ".", Math.round(b * 204), Math.round(b * 219), Math.round(b * 245));
       }
@@ -838,8 +935,8 @@
       for (let i = 0; i < bg.snowX.length; i++) {
         const l = bg.snowL[i];
         if (l < 0.65) continue;
-        const sy = Math.floor(((bg.snowY[i] + t * bg.snowVy[i]) % ROWS + ROWS) % ROWS);
-        const sx = Math.floor(((bg.snowX[i] + t * bg.snowVx[i] + 1.4 * Math.sin(t * 0.9 + bg.snowPh[i])) % COLS + COLS) % COLS);
+        const sy = Math.floor(((bg.snowY[i] + snowT * bg.snowVy[i]) % ROWS + ROWS) % ROWS);
+        const sx = Math.floor(((bg.snowX[i] + snowT * bg.snowVx[i] + 1.4 * Math.sin(snowT * 0.9 + bg.snowPh[i])) % COLS + COLS) % COLS);
         const b = 0.65 + 0.35 * l;
         putCell(sy, sx, l > 0.82 ? "*" : ".", Math.round(b * 230), Math.round(b * 240), Math.round(b * 255));
       }
