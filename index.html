@@ -487,30 +487,42 @@
         snowPh[i] = rng.random() * TAU;
       }
 
-      // Clean perspective circular snow ground with warm under-tree glow
+      // Exact 3D ray-plane projection onto y = GROUND so the snow disc & glow align 100% with trunk & gifts
       const groundDots = [];
       const aspectG = CH / CW;
       const halfHG = rows * 0.5;
       const halfWG = cols * 0.5;
-      const horizonRow = Math.floor(rows * 0.58);
-      for (let r = horizonRow; r < rows; r++) {
-        // Map screen row back to world radius on ground plane y = GROUND
-        const uRow = (r - horizonRow) / Math.max(1, rows - horizonRow);
+      const pyG = GROUND + 0.24;
+      const camDistG = 5.45;
+      const fovG = 1.62;
+      const tiltG = (7 * Math.PI) / 180;
+      const cTG = Math.cos(tiltG);
+      const sTG = Math.sin(tiltG);
+
+      for (let r = 0; r < rows; r++) {
+        const ny = (halfHG - r) / halfHG;
+        const denom = fovG * sTG - ny * cTG;
+        if (Math.abs(denom) < 1e-4) continue;
+        const z = (fovG * pyG * cTG - ny * (camDistG - pyG * sTG)) / denom;
+        const rz = pyG * sTG + z * cTG;
+        const depth = camDistG - rz;
+        if (depth <= 1.2 || depth > 11.5) continue;
+
         for (let c = 0; c < cols; c++) {
-          const nxG = (c - halfWG) / (cols * 0.46);
-          const nyG = (uRow - 0.48) / 0.42;
-          const dist2 = nxG * nxG + nyG * nyG * 1.45;
-          if (dist2 > 1.05) continue;
-          const dist = Math.sqrt(dist2);
-          // Warm bright snow pool directly beneath the tree, fading outward cleanly
-          const pool = Math.exp(-dist2 * 3.2);
-          const edge = clamp(1.0 - (dist - 0.55) / 0.50, 0, 1);
-          const bright = (0.18 + 0.72 * pool) * edge;
+          const nx = (c - halfWG) / (halfHG * aspectG);
+          const x = (nx * depth) / fovG;
+          const r2 = x * x + z * z;
+          if (r2 > 7.8) continue;
+          const rad = Math.sqrt(r2);
+          // Bright warm snow glow directly under the tree & presents (dist ~0..1.35), fading cleanly outward
+          const pool = Math.exp(-r2 / 1.75);
+          const edge = clamp(1.0 - (rad - 1.55) / 1.25, 0, 1);
+          const bright = (0.16 + 0.78 * pool) * edge;
           if (bright < 0.06) continue;
-          const ch = bright > 0.62 ? "X" : bright > 0.44 ? "+" : bright > 0.28 ? ":" : ".";
-          const rr = Math.min(255, Math.round(bright * (215 + 35 * pool)));
-          const gg = Math.min(255, Math.round(bright * (218 + 25 * pool)));
-          const bb = Math.min(255, Math.round(bright * (232 - 5 * pool)));
+          const ch = bright > 0.60 ? "X" : bright > 0.42 ? "+" : bright > 0.26 ? ":" : ".";
+          const rr = Math.min(255, Math.round(bright * (215 + 38 * pool)));
+          const gg = Math.min(255, Math.round(bright * (218 + 28 * pool)));
+          const bb = Math.min(255, Math.round(bright * (232 - 4 * pool)));
           groundDots.push([r, c, ch, rr, gg, bb]);
         }
       }
