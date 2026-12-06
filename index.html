@@ -159,15 +159,15 @@
     const GIFT = 6;
     const RIBBON = 7;
 
-    // Palette (0..1)
-    const WHITE = [0.96, 0.97, 1.0];
-    const RED = [1.0, 0.22, 0.24];
-    const GOLD = [1.0, 0.84, 0.3];
-    const BAUBLE_GOLD = [1.0, 0.8, 0.28];
-    const SILVER = [0.88, 0.92, 1.0];
-    const BLUE = [0.26, 0.56, 1.0];
-    const GREEN_BOX = [0.24, 0.86, 0.44];
-    const WARM = [1.0, 0.88, 0.52];
+    // Palette (0..1, vibrant festive tones)
+    const WHITE = [0.98, 0.99, 1.0];
+    const RED = [1.0, 0.18, 0.22];
+    const GOLD = [1.0, 0.86, 0.24];
+    const BAUBLE_GOLD = [1.0, 0.82, 0.22];
+    const SILVER = [0.92, 0.96, 1.0];
+    const BLUE = [0.24, 0.62, 1.0];
+    const GREEN_BOX = [0.20, 0.94, 0.46];
+    const WARM = [1.0, 0.90, 0.48];
     const MSG_COLORS = [RED, GOLD, GREEN_BOX];
 
     const BG_HEX = "#06080e";
@@ -277,7 +277,7 @@
             const gMix = rng.random();
             const col = isSnow
               ? WHITE
-              : [0.09 + 0.12 * gMix, 0.48 + 0.30 * gMix, 0.17 + 0.15 * gMix];
+              : [0.11 + 0.13 * gMix, 0.62 + 0.34 * gMix, 0.22 + 0.16 * gMix];
             push(x, yy, z, nnx, nny, nnz, col, isSnow ? SNOW : NEEDLE, growTime(y) + 0.45 * s, isSnow ? 1.0 : ao);
           }
           const tl = 0.92 * L;
@@ -291,7 +291,7 @@
         const phi = rng.random() * TAU;
         const r = 0.6 * envelope(y);
         const cp = Math.cos(phi), sp = Math.sin(phi);
-        push(r * cp, y, r * sp, cp, 0.3, sp, [0.06, 0.28, 0.11], NEEDLE, growTime(y), 0.55);
+        push(r * cp, y, r * sp, cp, 0.3, sp, [0.08, 0.40, 0.15], NEEDLE, growTime(y), 0.62);
       }
 
       // 3. Trunk
@@ -944,10 +944,11 @@
           ch = RAMP_NEEDLE[clamp(Math.floor(lum * (RAMP_NEEDLE.length - 1)), 0, RAMP_NEEDLE.length - 1)];
         }
 
+        const cBoost = 1.24;
         gridCh[cell] = ch;
-        gridR[cell] = Math.min(255, Math.round((colR[i] * lum + spec * 0.55) * 255));
-        gridG[cell] = Math.min(255, Math.round((colG[i] * lum + spec * 0.55) * 255));
-        gridB[cell] = Math.min(255, Math.round((colB[i] * lum + spec * 0.55) * 255));
+        gridR[cell] = Math.min(255, Math.round((colR[i] * lum * cBoost + spec * 0.55) * 255));
+        gridG[cell] = Math.min(255, Math.round((colG[i] * lum * cBoost + spec * 0.55) * 255));
+        gridB[cell] = Math.min(255, Math.round((colB[i] * lum * cBoost + spec * 0.55) * 255));
       }
 
       // 5. Near falling snow
