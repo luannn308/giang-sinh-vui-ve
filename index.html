@@ -174,13 +174,13 @@
     const DIM_HEX = "#687084";
     const ACCENT_HEX = "#ffc460";
 
-    // ASCII ramps
-    const RAMP_NEEDLE = ".,:;+=*#%@";
+    // ASCII ramps (clean, fine-grained progression without blocky clutter)
+    const RAMP_NEEDLE = ".,:-+*xX%#";
     const RAMP_TRUNK = ".:|;#H";
-    const RAMP_BAUBLE = ".:oO0@";
-    const RAMP_GIFT = ".:+=#%@";
+    const RAMP_BAUBLE = ".:+xX%#";
+    const RAMP_GIFT = ".:-+xX%#";
     const RAMP_TINSEL = ".:~*+o";
-    const RAMP_LIGHT = "+*#@";
+    const RAMP_LIGHT = "+*o@";
 
     // Seeded PRNG (Mulberry32) so the tree looks identical every time
     function makeRng(seed) {
@@ -277,8 +277,8 @@
             const gMix = rng.random();
             const col = isSnow
               ? WHITE
-              : [0.15 + 0.17 * gMix, 0.64 + 0.30 * gMix, 0.25 + 0.17 * gMix];
-            push(x, yy, z, nnx, nny, nnz, col, isSnow ? SNOW : NEEDLE, growTime(y) + 0.45 * s, isSnow ? 1.0 : Math.max(0.55, ao));
+              : [0.09 + 0.12 * gMix, 0.48 + 0.30 * gMix, 0.17 + 0.15 * gMix];
+            push(x, yy, z, nnx, nny, nnz, col, isSnow ? SNOW : NEEDLE, growTime(y) + 0.45 * s, isSnow ? 1.0 : ao);
           }
           const tl = 0.92 * L;
           tips.push([dx * tl, y + 0.06 * tl - 0.28 * tl * tl, dz * tl]);
@@ -286,12 +286,12 @@
       }
 
       // 2. Dark inner cone
-      for (let i = 0; i < 7500; i++) {
+      for (let i = 0; i < 8500; i++) {
         const y = Y0 + (Y1 - 0.1 - Y0) * rng.random();
         const phi = rng.random() * TAU;
         const r = 0.6 * envelope(y);
         const cp = Math.cos(phi), sp = Math.sin(phi);
-        push(r * cp, y, r * sp, cp, 0.3, sp, [0.13, 0.52, 0.20], NEEDLE, growTime(y), 0.85);
+        push(r * cp, y, r * sp, cp, 0.3, sp, [0.06, 0.28, 0.11], NEEDLE, growTime(y), 0.55);
       }
 
       // 3. Trunk
@@ -303,10 +303,10 @@
         push(cp * 0.15, y, sp * 0.15, cp, 0, sp, [0.42 * bark, 0.24 * bark, 0.12 * bark], TRUNK, growTime(y), 1.0);
       }
 
-      // 4. Tinsel garland
-      const tinselPts = 3000;
+      // 4. Tinsel garland (delicate sparkling gold strands)
+      const tinselPts = 2800;
       const turns = 5.4;
-      for (let layer = 0; layer < 3; layer++) {
+      for (let layer = 0; layer < 2; layer++) {
         for (let i = 0; i < tinselPts; i++) {
           const u = i / (tinselPts - 1);
           const yg = Y0 + 0.15 + (Y1 - Y0 - 0.45) * u;
@@ -325,17 +325,17 @@
         }
       }
 
-      // 5. Baubles
-      const sphere = fibSphere(48);
-      for (let k = 0; k < 68; k++) {
-        const u = (k + rng.random()) / 68;
+      // 5. Baubles (clean distinct glossy spheres)
+      const sphere = fibSphere(56);
+      for (let k = 0; k < 56; k++) {
+        const u = (k + rng.random()) / 56;
         const yb = Y0 + 0.08 + u * (Y1 - Y0 - 0.38);
         const ab = k * 2.39996 + rng.random() * 0.4;
         const env = envelope(yb);
         const cx = Math.cos(ab) * env;
         const cy = yb - 0.06;
         const cz = Math.sin(ab) * env;
-        const rad = 0.056 + 0.036 * (1 - u);
+        const rad = 0.064 + 0.038 * (1 - u);
         const col = k % 2 === 0 ? RED : k % 4 === 1 ? BAUBLE_GOLD : SILVER;
         const t0b = T_BAUBLES[0] + (T_BAUBLES[1] - T_BAUBLES[0]) * rng.random();
         for (let j = 0; j < sphere.length; j++) {
@@ -350,8 +350,8 @@
         const j = Math.floor(rng.random() * (i + 1));
         const tmp = idxPool[i]; idxPool[i] = idxPool[j]; idxPool[j] = tmp;
       }
-      const lightCount = Math.min(220, tips.length);
-      const bulb = fibSphere(12);
+      const lightCount = Math.min(170, tips.length);
+      const bulb = fibSphere(10);
       const lightT0 = new Float32Array(lightCount);
       for (let i = 0; i < lightCount; i++) {
         const c = tips[idxPool[i]];
@@ -487,25 +487,31 @@
         snowPh[i] = rng.random() * TAU;
       }
 
-      const horizon = Math.floor(rows * 0.62);
+      // Clean perspective circular snow ground with warm under-tree glow
       const groundDots = [];
-      for (let r = horizon; r < rows; r++) {
-        const gd = clamp((r - horizon) / Math.max(1, rows - horizon), 0, 1);
-        const dens = 0.06 + 0.34 * Math.pow(gd, 1.15);
+      const aspectG = CH / CW;
+      const halfHG = rows * 0.5;
+      const halfWG = cols * 0.5;
+      const horizonRow = Math.floor(rows * 0.58);
+      for (let r = horizonRow; r < rows; r++) {
+        // Map screen row back to world radius on ground plane y = GROUND
+        const uRow = (r - horizonRow) / Math.max(1, rows - horizonRow);
         for (let c = 0; c < cols; c++) {
-          const v = rng.random();
-          if (v < dens) {
-            const ch = v < dens * 0.18 ? "-" : v < dens * 0.45 ? ":" : ".";
-            const gVal = 42 + 78 * gd;
-            groundDots.push([
-              r,
-              c,
-              ch,
-              Math.min(255, Math.round(gVal * 0.86)),
-              Math.min(255, Math.round(gVal * 0.92)),
-              Math.min(255, Math.round(gVal * 1.05)),
-            ]);
-          }
+          const nxG = (c - halfWG) / (cols * 0.46);
+          const nyG = (uRow - 0.48) / 0.42;
+          const dist2 = nxG * nxG + nyG * nyG * 1.45;
+          if (dist2 > 1.05) continue;
+          const dist = Math.sqrt(dist2);
+          // Warm bright snow pool directly beneath the tree, fading outward cleanly
+          const pool = Math.exp(-dist2 * 3.2);
+          const edge = clamp(1.0 - (dist - 0.55) / 0.50, 0, 1);
+          const bright = (0.18 + 0.72 * pool) * edge;
+          if (bright < 0.06) continue;
+          const ch = bright > 0.62 ? "X" : bright > 0.44 ? "+" : bright > 0.28 ? ":" : ".";
+          const rr = Math.min(255, Math.round(bright * (215 + 35 * pool)));
+          const gg = Math.min(255, Math.round(bright * (218 + 25 * pool)));
+          const bb = Math.min(255, Math.round(bright * (232 - 5 * pool)));
+          groundDots.push([r, c, ch, rr, gg, bb]);
         }
       }
 
@@ -551,21 +557,21 @@
       const vw = window.innerWidth;
       const vh = window.innerHeight;
 
-      // Adapt high-density ASCII grid cleanly for mobile portrait vs desktop
+      // Adapt ultra-fine ASCII grid with breathing room between glyphs (no clumping)
       if (vw < 520) {
-        COLS = 96;
+        COLS = 124;
         CW = vw / COLS;
         CH = CW * 1.56;
-        ROWS = Math.max(92, Math.min(134, Math.floor(vh / CH)));
+        ROWS = Math.max(116, Math.min(168, Math.floor(vh / CH)));
         CH = vh / ROWS;
-        FONT_PX = Math.max(6.8, CW * 1.62);
+        FONT_PX = Math.max(4.8, CW * 1.38);
       } else {
-        COLS = 132;
-        ROWS = 106;
-        const scale = Math.min(vw / (COLS * 6.8), vh / (ROWS * 10.6));
-        CW = 6.8 * scale;
-        CH = 10.6 * scale;
-        FONT_PX = 10.8 * scale;
+        COLS = 148;
+        ROWS = 118;
+        const scale = Math.min(vw / (COLS * 6.0), vh / (ROWS * 9.4));
+        CW = 6.0 * scale;
+        CH = 9.4 * scale;
+        FONT_PX = 8.4 * scale;
       }
 
       W = COLS * CW;
@@ -602,11 +608,11 @@
     const sinT = Math.sin(tilt);
 
     function projectOne(x, y, z, aspect) {
-      const py = y + 0.30;
+      const py = y + 0.24;
       const ry = py * cosT - z * sinT;
       const rz = py * sinT + z * cosT;
-      const depth = 4.95 - rz;
-      const scale = 1.88 / Math.max(depth, 0.2);
+      const depth = 5.45 - rz;
+      const scale = 1.62 / Math.max(depth, 0.2);
       const halfH = ROWS * 0.5;
       return [
         COLS * 0.5 + x * scale * halfH * aspect,
@@ -872,56 +878,56 @@
 
         const rx = x * cr - z * sr;
         const rz0 = x * sr + z * cr;
-        const pyShift = y + 0.30;
+        const pyShift = y + 0.24;
         const ry = pyShift * cosT - rz0 * sinT;
         const rz = pyShift * sinT + rz0 * cosT;
-        const depth = 4.95 - rz;
+        const depth = 5.45 - rz;
         if (depth <= 0.5) continue;
 
-        const scProj = 1.88 / depth;
+        const scProj = 1.62 / depth;
         const ix = Math.round(halfW + rx * scProj * halfH * aspect);
         const iy = Math.round(halfH - ry * scProj * halfH);
         if (ix < 0 || ix >= COLS || iy < 0 || iy >= ROWS) continue;
 
         const kd = kind[i];
-        const bias = kd === LIGHT ? -0.06 : (kd === BAUBLE || kd === TINSEL) ? -0.025 : 0;
+        const bias = kd === LIGHT ? -0.06 : (kd === BAUBLE || kd === TINSEL) ? -0.03 : 0;
         const zkey = depth + bias;
         const cell = iy * COLS + ix;
         if (zkey >= zBuf[cell]) continue;
         zBuf[cell] = zkey;
 
-        // Lighting only for winning visible pixel
+        // Clean high-contrast 3D shading (deep shadow -> bright highlight, no muddy clumping)
         const rnx = nx[i] * cr - nz[i] * sr;
         const rny = ny[i];
         const rnz = nx[i] * sr + nz[i] * cr;
-        const ndotl = clamp(rnx * 0.45 + rny * 0.65 + rnz * 0.62, 0, 1);
-        const rim = Math.pow(1 - Math.abs(clamp(rnz, -1, 1)), 2) * 0.22;
+        const ndotl = clamp(rnx * 0.48 + rny * 0.62 + rnz * 0.62, 0, 1);
         const fade = clamp(age / 0.25, 0, 1);
 
-        let lum = (0.58 + 0.68 * ndotl + rim) * base[i] * fade;
+        let lum = (0.22 + 0.82 * ndotl) * base[i] * fade;
         let spec = 0;
         let ch = ".";
 
         if (kd === BAUBLE) {
           const ndoth = clamp(rnx * 0.25 + rny * 0.36 + rnz * 0.9, 0, 1);
-          spec = Math.pow(ndoth, 10) * 1.15;
-          lum = (0.64 + 0.68 * ndotl) * fade + spec;
+          spec = Math.pow(ndoth, 14) * 1.15;
+          lum = (0.34 + 0.78 * ndotl) * fade + spec;
           ch = RAMP_BAUBLE[clamp(Math.floor(lum * (RAMP_BAUBLE.length - 1)), 0, RAMP_BAUBLE.length - 1)];
         } else if (kd === LIGHT) {
-          const pulse = 0.68 + 0.65 * (0.5 + 0.5 * Math.sin(t * 4.2 + phase[i]));
-          lum = pulse * fade * 1.25;
+          const pulse = 0.55 + 0.65 * (0.5 + 0.5 * Math.sin(t * 4.2 + phase[i]));
+          lum = pulse * fade * 1.15;
           ch = RAMP_LIGHT[clamp(Math.floor(lum * (RAMP_LIGHT.length - 1)), 0, RAMP_LIGHT.length - 1)];
         } else if (kd === TINSEL) {
-          const spk = 0.80 + 0.50 * (0.5 + 0.5 * Math.sin(t * 5 + phase[i]));
-          lum = (0.58 + 0.62 * ndotl) * spk * fade;
+          const spk = 0.65 + 0.55 * (0.5 + 0.5 * Math.sin(t * 5 + phase[i]));
+          lum = (0.42 + 0.65 * ndotl) * spk * fade;
           ch = RAMP_TINSEL[clamp(Math.floor(lum * (RAMP_TINSEL.length - 1)), 0, RAMP_TINSEL.length - 1)];
         } else if (kd === TRUNK) {
           ch = RAMP_TRUNK[clamp(Math.floor(lum * (RAMP_TRUNK.length - 1)), 0, RAMP_TRUNK.length - 1)];
         } else if (kd === GIFT || kd === RIBBON) {
+          lum = (0.26 + 0.84 * ndotl) * fade;
           ch = RAMP_GIFT[clamp(Math.floor(lum * (RAMP_GIFT.length - 1)), 0, RAMP_GIFT.length - 1)];
         } else if (kd === SNOW) {
-          lum = (0.75 + 0.40 * ndotl) * fade;
-          ch = lum > 0.85 ? "*" : ".";
+          lum = (0.65 + 0.40 * ndotl) * fade;
+          ch = lum > 0.88 ? "*" : ".";
         } else {
           ch = RAMP_NEEDLE[clamp(Math.floor(lum * (RAMP_NEEDLE.length - 1)), 0, RAMP_NEEDLE.length - 1)];
         }
@@ -951,12 +957,12 @@
         drawStar(tx, ty, starSz, t, power, aspect, flash);
       }
 
-      // Render crisp Retina canvas
+      // Render crisp Retina canvas (fine regular strokes for clean, unclumped ASCII texture)
       ctx.save();
       ctx.scale(DPR, DPR);
       ctx.fillStyle = BG_HEX;
       ctx.fillRect(0, 0, W, H);
-      ctx.font = `700 ${FONT_PX}px ui-monospace, "SF Mono", Menlo, Monaco, Consolas, "DejaVu Sans Mono", monospace`;
+      ctx.font = `400 ${FONT_PX}px ui-monospace, "SF Mono", Menlo, Monaco, Consolas, "DejaVu Sans Mono", monospace`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
 
